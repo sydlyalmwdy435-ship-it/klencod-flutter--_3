@@ -2,12 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   runApp(const AlAzbaApp());
 }
 
@@ -16,9 +15,9 @@ void main() async {
 // ==========================================
 class AppColors {
   static const Color navyPrimary = Color(0xFF0A1B35); // الكحلي الداكن
-  static const Color goldAccent = Color(0xFFD6AD58);  // الذهبي الفخم
-  static const Color ivoryLight = Color(0xFFF4F0E7);  // العاجي
-  static const Color cardDark = Color(0xFF17304F);    // لون البطاقات الداكن
+  static const Color goldAccent = Color(0xFFD6AD58); // الذهبي الفخم
+  static const Color ivoryLight = Color(0xFFF4F0E7); // العاجي
+  static const Color cardDark = Color(0xFF17304F); // لون البطاقات الداكن
   static const Color accentDark = Color(0xFF12233C);
   static const Color greenSuccess = Color(0xFF2E7D32);
   static const Color redDanger = Color(0xFFC62828);
@@ -28,27 +27,27 @@ class AppColors {
 // ==========================================
 // 2. خدمة المزامنة السحابية الفورية (Cloud Sync Bridge)
 // ==========================================
-// ملاحظة: هذا الجسر جاهز للربط المباشر بـ Firebase Firestore أو Supabase أو REST API
-// بحيث عند أي تعديل ينفذه المالك، يتم دفعه للسحابة وبثه لجميع الأعضاء دون تحديث التطبيق.
 class CloudSyncService {
   String workspaceId = 'al_azba_main_room';
-  String endpointUrl = ''; // ضع رابط السحابة/Firebase عند الربط
+  String endpointUrl = '';
   bool isConnected = true;
 
   final StreamController> _remoteUpdatesController =
       StreamController>.broadcast();
 
-  Stream> get remoteUpdatesStream => _remoteUpdatesController.stream;
+  Stream> get remoteUpdatesStream =>
+      _remoteUpdatesController.stream;
 
   Future<bool> pushStateToCloud(Map<String, dynamic> statePayload) async {
     if (!isConnected) return false;
-    // محاكاة رفع البيانات إلى السحابة وتوزيع التحديث على الأعضاء المتصلين
     await Future<void>.delayed(const Duration(milliseconds: 150));
-    _remoteUpdatesController.add({
-      'room': workspaceId,
-      'pushedAt': DateTime.now().toIso8601String(),
-      'payload': statePayload,
-    });
+    if (!_remoteUpdatesController.isClosed) {
+      _remoteUpdatesController.add({
+        'room': workspaceId,
+        'pushedAt': DateTime.now().toIso8601String(),
+        'payload': statePayload,
+      });
+    }
     return true;
   }
 
@@ -84,18 +83,10 @@ class _AlAzbaAppState extends State<AlAzbaApp> {
     return MaterialApp(
       title: 'العزبة – AL AZBA',
       debugShowCheckedModeBanner: false,
-      locale: const Locale('ar', 'AE'),
-      supportedLocales: const [Locale('ar', 'AE'), Locale('ar')],
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
       themeMode: _isDark ? ThemeMode.dark : ThemeMode.light,
       theme: ThemeData(
         useMaterial3: true,
         brightness: Brightness.light,
-        fontFamily: 'Cairo',
         scaffoldBackgroundColor: AppColors.ivoryLight,
         colorScheme: const ColorScheme.light(
           primary: AppColors.navyPrimary,
@@ -106,7 +97,7 @@ class _AlAzbaAppState extends State<AlAzbaApp> {
           onSurface: AppColors.navyPrimary,
           error: AppColors.redDanger,
         ),
-        cardTheme: CardTheme(
+        cardTheme: CardThemeData(
           color: Colors.white,
           elevation: 2,
           margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
@@ -122,7 +113,6 @@ class _AlAzbaAppState extends State<AlAzbaApp> {
       darkTheme: ThemeData(
         useMaterial3: true,
         brightness: Brightness.dark,
-        fontFamily: 'Cairo',
         scaffoldBackgroundColor: AppColors.navyPrimary,
         colorScheme: const ColorScheme.dark(
           primary: AppColors.goldAccent,
@@ -133,7 +123,7 @@ class _AlAzbaAppState extends State<AlAzbaApp> {
           onSurface: AppColors.ivoryLight,
           error: AppColors.redDanger,
         ),
-        cardTheme: CardTheme(
+        cardTheme: CardThemeData(
           color: AppColors.cardDark,
           elevation: 3,
           margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
@@ -163,9 +153,20 @@ class Student {
   String phone;
   bool isActive;
 
-  Student({required this.id, required this.name, this.phone = '', this.isActive = true});
+  Student({
+    required this.id,
+    required this.name,
+    this.phone = '',
+    this.isActive = true,
+  });
 
-  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'phone': phone, 'isActive': isActive};
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'phone': phone,
+        'isActive': isActive,
+      };
+
   factory Student.fromJson(Map<String, dynamic> json) => Student(
         id: json['id'],
         name: json['name'],
@@ -233,7 +234,8 @@ class AttendanceRecord {
         'notes': notes,
       };
 
-  factory AttendanceRecord.fromJson(Map<String, dynamic> json) => AttendanceRecord(
+  factory AttendanceRecord.fromJson(Map<String, dynamic> json) =>
+      AttendanceRecord(
         id: json['id'],
         studentId: json['studentId'],
         date: json['date'],
@@ -373,7 +375,8 @@ class AnnouncementItem {
         'isPinned': isPinned,
       };
 
-  factory AnnouncementItem.fromJson(Map<String, dynamic> json) => AnnouncementItem(
+  factory AnnouncementItem.fromJson(Map<String, dynamic> json) =>
+      AnnouncementItem(
         id: json['id'],
         title: json['title'],
         body: json['body'],
@@ -471,7 +474,8 @@ class WeeklySettlement {
         'studentBalances': studentBalances,
       };
 
-  factory WeeklySettlement.fromJson(Map<String, dynamic> json) => WeeklySettlement(
+  factory WeeklySettlement.fromJson(Map<String, dynamic> json) =>
+      WeeklySettlement(
         id: json['id'],
         weekLabel: json['weekLabel'],
         closedAt: json['closedAt'],
@@ -563,17 +567,38 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
           isOfflineMode = data['isOfflineMode'] ?? false;
           pendingQueueCount = data['pendingQueueCount'] ?? 0;
           exemptionThresholdDays = data['exemptionThresholdDays'] ?? 5;
-          bathroomDays = List<String>.from(data['bathroomDays'] ?? ['السبت', 'الثلاثاء']);
-          students = ((data['students'] as List?) ?? []).map((e) => Student.fromJson(e)).toList();
-          meals = ((data['meals'] as List?) ?? []).map((e) => MealRecord.fromJson(e)).toList();
-          attendance = ((data['attendance'] as List?) ?? []).map((e) => AttendanceRecord.fromJson(e)).toList();
-          charges = ((data['charges'] as List?) ?? []).map((e) => ChargeItem.fromJson(e)).toList();
-          payments = ((data['payments'] as List?) ?? []).map((e) => PaymentRecord.fromJson(e)).toList();
-          bathroomTasks = ((data['bathroomTasks'] as List?) ?? []).map((e) => BathroomTask.fromJson(e)).toList();
-          announcements = ((data['announcements'] as List?) ?? []).map((e) => AnnouncementItem.fromJson(e)).toList();
-          members = ((data['members'] as List?) ?? []).map((e) => MemberItem.fromJson(e)).toList();
-          auditLogs = ((data['auditLogs'] as List?) ?? []).map((e) => AuditLogItem.fromJson(e)).toList();
-          settlements = ((data['settlements'] as List?) ?? []).map((e) => WeeklySettlement.fromJson(e)).toList();
+          bathroomDays =
+              List<String>.from(data['bathroomDays'] ?? ['السبت', 'الثلاثاء']);
+          students = ((data['students'] as List?) ?? [])
+              .map((e) => Student.fromJson(e))
+              .toList();
+          meals = ((data['meals'] as List?) ?? [])
+              .map((e) => MealRecord.fromJson(e))
+              .toList();
+          attendance = ((data['attendance'] as List?) ?? [])
+              .map((e) => AttendanceRecord.fromJson(e))
+              .toList();
+          charges = ((data['charges'] as List?) ?? [])
+              .map((e) => ChargeItem.fromJson(e))
+              .toList();
+          payments = ((data['payments'] as List?) ?? [])
+              .map((e) => PaymentRecord.fromJson(e))
+              .toList();
+          bathroomTasks = ((data['bathroomTasks'] as List?) ?? [])
+              .map((e) => BathroomTask.fromJson(e))
+              .toList();
+          announcements = ((data['announcements'] as List?) ?? [])
+              .map((e) => AnnouncementItem.fromJson(e))
+              .toList();
+          members = ((data['members'] as List?) ?? [])
+              .map((e) => MemberItem.fromJson(e))
+              .toList();
+          auditLogs = ((data['auditLogs'] as List?) ?? [])
+              .map((e) => AuditLogItem.fromJson(e))
+              .toList();
+          settlements = ((data['settlements'] as List?) ?? [])
+              .map((e) => WeeklySettlement.fromJson(e))
+              .toList();
         });
       } catch (_) {
         _seedInitialData();
@@ -594,13 +619,15 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
         AnnouncementItem(
           id: 'a1',
           title: 'مرحباً بكم في تطبيق العزبة',
-          body: 'التحديثات الفورية مفعلة: أي إضافة أو تعديل من المالك يصل للأعضاء مباشرة.',
+          body:
+              'التحديثات الفورية مفعلة: أي إضافة أو تعديل من المالك يصل للأعضاء مباشرة.',
           date: _todayStr(),
           isPinned: true,
         ),
       ];
       members = [
-        MemberItem(id: 'm1', name: 'سلطان القحطاني', inviteCode: 'AZBA-101', status: 'نشط'),
+        MemberItem(
+            id: 'm1', name: 'سلطان القحطاني', inviteCode: 'AZBA-101', status: 'نشط'),
       ];
       _log('تهيئة النظام', 'تم إنشاء بيانات العزبة الأولية');
     });
@@ -666,7 +693,6 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
     );
   }
 
-  // الحسابات المالية والإعفاء
   int consecutiveAbsences(String studentId) {
     final list = attendance.where((a) => a.studentId == studentId).toList()
       ..sort((a, b) => b.date.compareTo(a.date));
@@ -702,7 +728,9 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
   double studentChargesTotal(String studentId) {
     double total = 0.0;
     for (final c in charges) {
-      if (!c.isCancelled && c.studentIds.contains(studentId) && c.studentIds.isNotEmpty) {
+      if (!c.isCancelled &&
+          c.studentIds.contains(studentId) &&
+          c.studentIds.isNotEmpty) {
         total += c.amount / c.studentIds.length;
       }
     }
@@ -720,7 +748,9 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
   }
 
   double studentBalance(String studentId) {
-    return studentMealsTotal(studentId) + studentChargesTotal(studentId) - studentPaymentsTotal(studentId);
+    return studentMealsTotal(studentId) +
+        studentChargesTotal(studentId) -
+        studentPaymentsTotal(studentId);
   }
 
   String studentBalanceStatus(String studentId) {
@@ -730,10 +760,14 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
     return 'حسابه صافٍ';
   }
 
-  double get totalMealsAll => students.fold(0.0, (sum, s) => sum + studentMealsTotal(s.id));
-  double get totalChargesAll => students.fold(0.0, (sum, s) => sum + studentChargesTotal(s.id));
-  double get totalPaymentsAll => students.fold(0.0, (sum, s) => sum + studentPaymentsTotal(s.id));
-  double get netBalancesAll => students.fold(0.0, (sum, s) => sum + studentBalance(s.id));
+  double get totalMealsAll =>
+      students.fold(0.0, (sum, s) => sum + studentMealsTotal(s.id));
+  double get totalChargesAll =>
+      students.fold(0.0, (sum, s) => sum + studentChargesTotal(s.id));
+  double get totalPaymentsAll =>
+      students.fold(0.0, (sum, s) => sum + studentPaymentsTotal(s.id));
+  double get netBalancesAll =>
+      students.fold(0.0, (sum, s) => sum + studentBalance(s.id));
 
   @override
   Widget build(BuildContext context) {
@@ -747,13 +781,18 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
             const SizedBox(width: 8),
             Text(
               azbaName,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: AppColors.goldAccent),
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 18,
+                color: AppColors.goldAccent,
+              ),
             ),
           ],
         ),
         actions: [
           IconButton(
-            tooltip: isOfflineMode ? 'وضع العمل دون إنترنت' : 'متصل ومزامن عبر الإنترنت',
+            tooltip:
+                isOfflineMode ? 'وضع العمل دون إنترنت' : 'متصل ومزامن عبر الإنترنت',
             icon: Icon(
               isOfflineMode ? Icons.cloud_off : Icons.cloud_done,
               color: isOfflineMode ? AppColors.orangeWarning : Colors.greenAccent,
@@ -774,7 +813,10 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
           ),
           IconButton(
             tooltip: 'تبديل المظهر',
-            icon: Icon(isDark ? Icons.light_mode : Icons.dark_mode, color: AppColors.goldAccent),
+            icon: Icon(
+              isDark ? Icons.light_mode : Icons.dark_mode,
+              color: AppColors.goldAccent,
+            ),
             onPressed: widget.onToggleTheme,
           ),
         ],
@@ -791,8 +833,8 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
 
   Widget _buildLiveSyncBanner() {
     final bgColor = isOfflineMode
-        ? AppColors.orangeWarning.withOpacity(0.16)
-        : AppColors.greenSuccess.withOpacity(0.14);
+        ? AppColors.orangeWarning.withValues(alpha: 0.16)
+        : AppColors.greenSuccess.withValues(alpha: 0.14);
     final fgColor = isOfflineMode ? AppColors.orangeWarning : Colors.green;
     return Container(
       width: double.infinity,
@@ -803,17 +845,28 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
         children: [
           Row(
             children: [
-              Icon(isOfflineMode ? Icons.wifi_off : Icons.sync, size: 16, color: fgColor),
+              Icon(
+                isOfflineMode ? Icons.wifi_off : Icons.sync,
+                size: 16,
+                color: fgColor,
+              ),
               const SizedBox(width: 6),
               Text(
                 isOfflineMode
                     ? 'وضع أوفلاين (بانتظار المزامنة: $pendingQueueCount)'
                     : 'متصل عبر الإنترنت — التحديثات تصل للأعضاء فوراً',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: fgColor),
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: fgColor,
+                ),
               ),
             ],
           ),
-          Text('آخر مزامنة: $lastSyncTime', style: const TextStyle(fontSize: 10, color: Colors.grey)),
+          Text(
+            'آخر مزامنة: $lastSyncTime',
+            style: const TextStyle(fontSize: 10, color: Colors.grey),
+          ),
         ],
       ),
     );
@@ -821,35 +874,50 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
 
   Widget _buildAppDrawer() {
     return Drawer(
-      backgroundColor: widget.isDark ? AppColors.navyPrimary : AppColors.ivoryLight,
+      backgroundColor:
+          widget.isDark ? AppColors.navyPrimary : AppColors.ivoryLight,
       child: Column(
         children: [
           DrawerHeader(
             decoration: const BoxDecoration(
               color: AppColors.accentDark,
-              border: Border(bottom: BorderSide(color: AppColors.goldAccent, width: 1.5)),
+              border: Border(
+                bottom: BorderSide(color: AppColors.goldAccent, width: 1.5),
+              ),
             ),
             child: Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.villa, color: AppColors.goldAccent, size: 48),
+                  const Icon(Icons.villa,
+                      color: AppColors.goldAccent, size: 48),
                   const SizedBox(height: 8),
                   Text(
                     azbaName,
-                    style: const TextStyle(color: AppColors.goldAccent, fontSize: 18, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                      color: AppColors.goldAccent,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
                     decoration: BoxDecoration(
-                      color: isOwnerAuthenticated ? Colors.amber.withOpacity(0.2) : Colors.white10,
+                      color: isOwnerAuthenticated
+                          ? Colors.amber.withValues(alpha: 0.2)
+                          : Colors.white10,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
-                      isOwnerAuthenticated ? 'صلاحيات المالك مفعلة' : 'وضع العضو (عرض وتحديث فوري)',
+                      isOwnerAuthenticated
+                          ? 'صلاحيات المالك مفعلة'
+                          : 'وضع العضو (عرض وتحديث فوري)',
                       style: TextStyle(
-                        color: isOwnerAuthenticated ? AppColors.goldAccent : Colors.white70,
+                        color: isOwnerAuthenticated
+                            ? AppColors.goldAccent
+                            : Colors.white70,
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
                       ),
@@ -888,12 +956,19 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
     final isSelected = currentView == title;
     return ListTile(
       selected: isSelected,
-      selectedTileColor: AppColors.goldAccent.withOpacity(0.15),
-      leading: Icon(icon, color: isSelected ? AppColors.goldAccent : (widget.isDark ? Colors.white70 : AppColors.navyPrimary)),
+      selectedTileColor: AppColors.goldAccent.withValues(alpha: 0.15),
+      leading: Icon(
+        icon,
+        color: isSelected
+            ? AppColors.goldAccent
+            : (widget.isDark ? Colors.white70 : AppColors.navyPrimary),
+      ),
       title: Text(
         title,
         style: TextStyle(
-          color: isSelected ? AppColors.goldAccent : (widget.isDark ? Colors.white : AppColors.navyPrimary),
+          color: isSelected
+              ? AppColors.goldAccent
+              : (widget.isDark ? Colors.white : AppColors.navyPrimary),
           fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
         ),
       ),
@@ -941,7 +1016,7 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
       children: [
         Card(
           elevation: 4,
-          shadowColor: AppColors.goldAccent.withOpacity(0.2),
+          shadowColor: AppColors.goldAccent.withValues(alpha: 0.2),
           child: Container(
             decoration: BoxDecoration(
               gradient: LinearGradient(
@@ -964,31 +1039,49 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('مرحباً بك في', style: TextStyle(fontSize: 14, color: Colors.grey)),
+                          const Text('مرحباً بك في',
+                              style:
+                                  TextStyle(fontSize: 14, color: Colors.grey)),
                           Text(
                             azbaName,
-                            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.goldAccent),
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.goldAccent,
+                            ),
                           ),
                         ],
                       ),
                       IconButton(
-                        onPressed: () => setState(() => currentView = 'لوحة المالك'),
-                        icon: const Icon(Icons.admin_panel_settings, color: AppColors.goldAccent, size: 36),
+                        onPressed: () =>
+                            setState(() => currentView = 'لوحة المالك'),
+                        icon: const Icon(Icons.admin_panel_settings,
+                            color: AppColors.goldAccent, size: 36),
                       ),
                     ],
                   ),
                   const SizedBox(height: 16),
                   Row(
                     children: [
-                      _dashboardStatCard('الطلاب', '${students.length}', Icons.groups),
-                      _dashboardStatCard('الوجبات', '${meals.length}', Icons.restaurant),
+                      _dashboardStatCard(
+                          'الطلاب', '${students.length}', Icons.groups),
+                      _dashboardStatCard(
+                          'الوجبات', '${meals.length}', Icons.restaurant),
                     ],
                   ),
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      _dashboardStatCard('إجمالي المدفوعات', '${totalPaymentsAll.toStringAsFixed(1)} ر.س', Icons.payments),
-                      _dashboardStatCard('صافي الأرصدة', '${netBalancesAll.toStringAsFixed(1)} ر.س', Icons.account_balance),
+                      _dashboardStatCard(
+                        'إجمالي المدفوعات',
+                        '${totalPaymentsAll.toStringAsFixed(1)} ر.س',
+                        Icons.payments,
+                      ),
+                      _dashboardStatCard(
+                        'صافي الأرصدة',
+                        '${netBalancesAll.toStringAsFixed(1)} ر.س',
+                        Icons.account_balance,
+                      ),
                     ],
                   ),
                 ],
@@ -999,7 +1092,8 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
         const SizedBox(height: 16),
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: 4),
-          child: Text('أقسام الإدارة السريعة', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          child: Text('أقسام الإدارة السريعة',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         ),
         const SizedBox(height: 10),
         GridView.count(
@@ -1013,32 +1107,38 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
             _quickMenuCard('الطلاب', Icons.groups, 'الطلاب'),
             _quickMenuCard('الوجبات', Icons.restaurant, 'الوجبات'),
             _quickMenuCard('الحضور', Icons.fact_check, 'الحضور والغياب'),
-            _quickMenuCard('المستحقات', Icons.account_balance_wallet, 'الحسابات والمبالغ'),
+            _quickMenuCard(
+                'المستحقات', Icons.account_balance_wallet, 'الحسابات والمبالغ'),
             _quickMenuCard('المدفوعات', Icons.payments, 'المدفوعات'),
             _quickMenuCard('جدول الحمام', Icons.cleaning_services, 'جدول الحمام'),
             _quickMenuCard('التصفية', Icons.assessment, 'التصفية الأسبوعية'),
             _quickMenuCard('الأعضاء', Icons.person_add, 'الأعضاء'),
-            _quickMenuCard('لوحة المالك', Icons.admin_panel_settings, 'لوحة المالك'),
+            _quickMenuCard(
+                'لوحة المالك', Icons.admin_panel_settings, 'لوحة المالك'),
           ],
         ),
         const SizedBox(height: 16),
         if (announcements.isNotEmpty) ...[
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 4),
-            child: Text('آخر الإعلانات والتنبيهات', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            child: Text('آخر الإعلانات والتنبيهات',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           ),
           const SizedBox(height: 8),
           Card(
-            color: AppColors.goldAccent.withOpacity(0.08),
+            color: AppColors.goldAccent.withValues(alpha: 0.08),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
               side: const BorderSide(color: AppColors.goldAccent, width: 1),
             ),
             child: ListTile(
-              leading: const Icon(Icons.campaign, color: AppColors.goldAccent, size: 30),
-              title: Text(announcements.first.title, style: const TextStyle(fontWeight: FontWeight.bold)),
+              leading: const Icon(Icons.campaign,
+                  color: AppColors.goldAccent, size: 30),
+              title: Text(announcements.first.title,
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
               subtitle: Text(announcements.first.body),
-              trailing: Text(announcements.first.date, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+              trailing: Text(announcements.first.date,
+                  style: const TextStyle(fontSize: 11, color: Colors.grey)),
             ),
           ),
         ],
@@ -1060,8 +1160,17 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                    Text(val, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.goldAccent)),
+                    Text(title,
+                        style:
+                            const TextStyle(fontSize: 11, color: Colors.grey)),
+                    Text(
+                      val,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.goldAccent,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -1082,7 +1191,11 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
           children: [
             Icon(icon, color: AppColors.goldAccent, size: 28),
             const SizedBox(height: 6),
-            Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+            ),
           ],
         ),
       ),
@@ -1100,12 +1213,17 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Icon(Icons.admin_panel_settings, size: 70, color: AppColors.goldAccent),
+            const Icon(Icons.admin_panel_settings,
+                size: 70, color: AppColors.goldAccent),
             const SizedBox(height: 16),
             const Text(
               'إنشاء وتفعيل رمز المالك لأول مرة',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.goldAccent),
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: AppColors.goldAccent,
+              ),
             ),
             const SizedBox(height: 8),
             const Text(
@@ -1141,7 +1259,8 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
                 backgroundColor: AppColors.goldAccent,
                 foregroundColor: AppColors.navyPrimary,
                 padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
               ),
               onPressed: () {
                 if (pinCtrl.text.length < 4) {
@@ -1160,7 +1279,8 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
                 _saveAndBroadcast();
                 _showSnack('تم تفعيل لوحة المالك بنجاح!');
               },
-              child: const Text('تفعيل لوحة المالك', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              child: const Text('تفعيل لوحة المالك',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
             ),
           ],
         ),
@@ -1179,7 +1299,11 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
             const Text(
               'لوحة المالك محمية',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.goldAccent),
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: AppColors.goldAccent,
+              ),
             ),
             const Text(
               'أدخل رمز المالك الخاص بك للمتابعة',
@@ -1203,7 +1327,8 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
                 backgroundColor: AppColors.goldAccent,
                 foregroundColor: AppColors.navyPrimary,
                 padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
               ),
               onPressed: () {
                 if (pinCtrl.text == ownerPin) {
@@ -1215,7 +1340,8 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
                   _showSnack('الرمز غير صحيح!');
                 }
               },
-              child: const Text('دخول لوحة المالك', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              child: const Text('دخول لوحة المالك',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
             ),
           ],
         ),
@@ -1226,19 +1352,23 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
       padding: const EdgeInsets.all(16),
       children: [
         Card(
-          color: AppColors.goldAccent.withOpacity(0.12),
+          color: AppColors.goldAccent.withValues(alpha: 0.12),
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
-                const Icon(Icons.verified_user, color: AppColors.goldAccent, size: 40),
+                const Icon(Icons.verified_user,
+                    color: AppColors.goldAccent, size: 40),
                 const SizedBox(width: 12),
-                Expanded(
+                const Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('أهلاً بك يا مالك العزبة', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                      const Text('أي تعديل تقوم به يُبث تلقائياً للأعضاء عبر الإنترنت.', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                      Text('أهلاً بك يا مالك العزبة',
+                          style: TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.bold)),
+                      Text('أي تعديل تقوم به يُبث تلقائياً للأعضاء عبر الإنترنت.',
+                          style: TextStyle(fontSize: 11, color: Colors.grey)),
                     ],
                   ),
                 ),
@@ -1249,7 +1379,8 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
                     });
                     _showSnack('تم قفل لوحة المالك');
                   },
-                  child: const Text('قفل اللوحة', style: TextStyle(color: AppColors.redDanger)),
+                  child: const Text('قفل اللوحة',
+                      style: TextStyle(color: AppColors.redDanger)),
                 ),
               ],
             ),
@@ -1258,14 +1389,20 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
         const SizedBox(height: 14),
         _ownerActionTile('إدارة الطلاب وإضافتهم', Icons.person_add, 'الطلاب'),
         _ownerActionTile('تسجيل وجبة جديدة', Icons.restaurant_menu, 'الوجبات'),
-        _ownerActionTile('تسجيل الحضور والغياب اليومي', Icons.check_circle, 'الحضور والغياب'),
-        _ownerActionTile('إضافة مبالغ مستحقة للطلاب', Icons.add_card, 'الحسابات والمبالغ'),
+        _ownerActionTile(
+            'تسجيل الحضور والغياب اليومي', Icons.check_circle, 'الحضور والغياب'),
+        _ownerActionTile('إضافة مبالغ مستحقة للطلاب', Icons.add_card,
+            'الحسابات والمبالغ'),
         _ownerActionTile('تسجيل دفعات المدفوعات', Icons.payments, 'المدفوعات'),
-        _ownerActionTile('إدارة جدول الحمام الدوري', Icons.cleaning_services, 'جدول الحمام'),
-        _ownerActionTile('إقفال التصفية الأسبوعية وأرشفتها', Icons.lock_clock, 'التصفية الأسبوعية'),
+        _ownerActionTile(
+            'إدارة جدول الحمام الدوري', Icons.cleaning_services, 'جدول الحمام'),
+        _ownerActionTile('إقفال التصفية الأسبوعية وأرشفتها', Icons.lock_clock,
+            'التصفية الأسبوعية'),
         _ownerActionTile('إدارة الأعضاء والدعوات', Icons.people, 'الأعضاء'),
-        _ownerActionTile('نشر إعلانات وتنبيهات', Icons.campaign, 'الإعلانات والتنبيهات'),
-        _ownerActionTile('تعديل إعدادات العزبة والربط السحابي', Icons.settings, 'سجل العمليات والإعدادات'),
+        _ownerActionTile(
+            'نشر إعلانات وتنبيهات', Icons.campaign, 'الإعلانات والتنبيهات'),
+        _ownerActionTile('تعديل إعدادات العزبة والربط السحابي', Icons.settings,
+            'سجل العمليات والإعدادات'),
       ],
     );
   }
@@ -1274,11 +1411,12 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
     return Card(
       child: ListTile(
         leading: CircleAvatar(
-          backgroundColor: AppColors.goldAccent.withOpacity(0.15),
+          backgroundColor: AppColors.goldAccent.withValues(alpha: 0.15),
           child: Icon(icon, color: AppColors.goldAccent),
         ),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-        trailing: const Icon(Icons.chevron_left, color: AppColors.goldAccent),
+        trailing:
+            const Icon(Icons.chevron_left, color: AppColors.goldAccent),
         onTap: () {
           setState(() => currentView = targetView);
         },
@@ -1301,21 +1439,31 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text('إضافة طالب جديد', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.goldAccent)),
+                    const Text('إضافة طالب جديد',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.goldAccent)),
                     const SizedBox(height: 8),
                     TextField(
                       controller: nameCtrl,
-                      decoration: const InputDecoration(labelText: 'اسم الطالب', border: OutlineInputBorder()),
+                      decoration: const InputDecoration(
+                          labelText: 'اسم الطالب',
+                          border: OutlineInputBorder()),
                     ),
                     const SizedBox(height: 8),
                     TextField(
                       controller: phoneCtrl,
                       keyboardType: TextInputType.phone,
-                      decoration: const InputDecoration(labelText: 'رقم الهاتف (اختياري)', border: OutlineInputBorder()),
+                      decoration: const InputDecoration(
+                          labelText: 'رقم الهاتف (اختياري)',
+                          border: OutlineInputBorder()),
                     ),
                     const SizedBox(height: 10),
                     ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(backgroundColor: AppColors.goldAccent, foregroundColor: AppColors.navyPrimary),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.goldAccent,
+                        foregroundColor: AppColors.navyPrimary,
+                      ),
                       onPressed: () {
                         if (nameCtrl.text.trim().isEmpty) return;
                         setState(() {
@@ -1350,10 +1498,16 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
               return Card(
                 child: ListTile(
                   leading: CircleAvatar(
-                    backgroundColor: AppColors.goldAccent.withOpacity(0.2),
-                    child: Text(s.name.substring(0, 1), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.goldAccent)),
+                    backgroundColor: AppColors.goldAccent.withValues(alpha: 0.2),
+                    child: Text(
+                      s.name.substring(0, 1),
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.goldAccent),
+                    ),
                   ),
-                  title: Text(s.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  title: Text(s.name,
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
                   subtitle: Text(
                     'وجبات: ${studentMealsTotal(s.id).toStringAsFixed(1)} | '
                     'إضافي: ${studentChargesTotal(s.id).toStringAsFixed(1)} | '
@@ -1365,11 +1519,14 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
                           color: bal > 0
-                              ? Colors.red.withOpacity(0.15)
-                              : (bal < 0 ? Colors.green.withOpacity(0.15) : Colors.grey.withOpacity(0.15)),
+                              ? Colors.red.withValues(alpha: 0.15)
+                              : (bal < 0
+                                  ? Colors.green.withValues(alpha: 0.15)
+                                  : Colors.grey.withValues(alpha: 0.15)),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
@@ -1377,13 +1534,16 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
-                            color: bal > 0 ? Colors.red : (bal < 0 ? Colors.green : Colors.grey),
+                            color: bal > 0
+                                ? Colors.red
+                                : (bal < 0 ? Colors.green : Colors.grey),
                           ),
                         ),
                       ),
                       if (isOwnerAuthenticated)
                         IconButton(
-                          icon: const Icon(Icons.delete_outline, color: AppColors.redDanger),
+                          icon: const Icon(Icons.delete_outline,
+                              color: AppColors.redDanger),
                           onPressed: () {
                             setState(() {
                               _log('حذف طالب', 'تم حذف الطالب: ${s.name}');
@@ -1420,14 +1580,19 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text('تسجيل وجبة جديدة', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.goldAccent)),
+                    const Text('تسجيل وجبة جديدة',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.goldAccent)),
                     const SizedBox(height: 8),
                     Row(
                       children: [
                         Expanded(
                           child: TextField(
                             controller: typeCtrl,
-                            decoration: const InputDecoration(labelText: 'نوع الوجبة (فطور/غداء/عشاء)', border: OutlineInputBorder()),
+                            decoration: const InputDecoration(
+                                labelText: 'نوع الوجبة (فطور/غداء/عشاء)',
+                                border: OutlineInputBorder()),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -1435,7 +1600,9 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
                           child: TextField(
                             controller: priceCtrl,
                             keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(labelText: 'سعر الوجبة الإجمالي', border: OutlineInputBorder()),
+                            decoration: const InputDecoration(
+                                labelText: 'سعر الوجبة الإجمالي',
+                                border: OutlineInputBorder()),
                           ),
                         ),
                       ],
@@ -1443,11 +1610,16 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
                     const SizedBox(height: 8),
                     TextField(
                       controller: noteCtrl,
-                      decoration: const InputDecoration(labelText: 'ملاحظات الوجبة', border: OutlineInputBorder()),
+                      decoration: const InputDecoration(
+                          labelText: 'ملاحظات الوجبة',
+                          border: OutlineInputBorder()),
                     ),
                     const SizedBox(height: 10),
                     ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(backgroundColor: AppColors.goldAccent, foregroundColor: AppColors.navyPrimary),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.goldAccent,
+                        foregroundColor: AppColors.navyPrimary,
+                      ),
                       onPressed: () {
                         if (students.isEmpty) {
                           _showSnack('أضف طلاباً أولاً لتوزيع الوجبة عليهم');
@@ -1466,7 +1638,8 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
                               notes: noteCtrl.text.trim(),
                             ),
                           );
-                          _log('تسجيل وجبة', '${typeCtrl.text} بقيمة $price ر.س لجميع الطلاب');
+                          _log('تسجيل وجبة',
+                              '${typeCtrl.text} بقيمة $price ر.س لجميع الطلاب');
                         });
                         _saveAndBroadcast();
                         noteCtrl.clear();
@@ -1490,13 +1663,17 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
                 child: ListTile(
                   leading: const CircleAvatar(
                     backgroundColor: AppColors.goldAccent,
-                    child: Icon(Icons.restaurant, color: AppColors.navyPrimary),
+                    child:
+                        Icon(Icons.restaurant, color: AppColors.navyPrimary),
                   ),
-                  title: Text('${m.type} - ${m.price.toStringAsFixed(1)} ر.س', style: const TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: Text('التاريخ: ${m.date} | ${m.notes}\nموزعة على ${m.studentIds.length} طالب'),
+                  title: Text('${m.type} - ${m.price.toStringAsFixed(1)} ر.س',
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text(
+                      'التاريخ: ${m.date} | ${m.notes}\nموزعة على ${m.studentIds.length} طالب'),
                   trailing: isOwnerAuthenticated
                       ? IconButton(
-                          icon: const Icon(Icons.delete, color: AppColors.redDanger),
+                          icon: const Icon(Icons.delete,
+                              color: AppColors.redDanger),
                           onPressed: () {
                             setState(() {
                               _log('حذف وجبة', 'تم حذف وجبة: ${m.type}');
@@ -1522,12 +1699,15 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
         Padding(
           padding: const EdgeInsets.all(12),
           child: Card(
-            color: AppColors.goldAccent.withOpacity(0.12),
+            color: AppColors.goldAccent.withValues(alpha: 0.12),
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(
                 children: [
-                  const Text('نظام الإعفاء التلقائي', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.goldAccent)),
+                  const Text('نظام الإعفاء التلقائي',
+                      style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.goldAccent)),
                   const SizedBox(height: 4),
                   Text(
                     'إذا غاب الطالب $exemptionThresholdDays أيام متتالية أو أقل، تُحسب عليه الوجبات. من اليوم السادس يُعفى تماماً.',
@@ -1549,20 +1729,27 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
               final exempt = isExempt(s.id);
               return Card(
                 child: ListTile(
-                  title: Text(s.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  title: Text(s.name,
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
                   subtitle: Text(
                     'الغياب المتتالي: $streak يوم | الإعفاء: ${exempt ? 'مُعفى' : 'غير مُعفى'}',
-                    style: TextStyle(color: exempt ? Colors.green : Colors.grey, fontSize: 11),
+                    style: TextStyle(
+                        color: exempt ? Colors.green : Colors.grey,
+                        fontSize: 11),
                   ),
                   trailing: isOwnerAuthenticated
                       ? Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             ElevatedButton(
-                              style: ElevatedButton.styleFrom(backgroundColor: AppColors.greenSuccess, foregroundColor: Colors.white),
+                              style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.greenSuccess,
+                                  foregroundColor: Colors.white),
                               onPressed: () {
                                 setState(() {
-                                  attendance.removeWhere((a) => a.studentId == s.id && a.date == _todayStr());
+                                  attendance.removeWhere((a) =>
+                                      a.studentId == s.id &&
+                                      a.date == _todayStr());
                                   attendance.insert(
                                     0,
                                     AttendanceRecord(
@@ -1577,14 +1764,19 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
                                 _saveAndBroadcast();
                                 _showSnack('تم تسجيل حضور ${s.name}');
                               },
-                              child: const Text('حاضر', style: TextStyle(fontSize: 11)),
+                              child: const Text('حاضر',
+                                  style: TextStyle(fontSize: 11)),
                             ),
                             const SizedBox(width: 4),
                             ElevatedButton(
-                              style: ElevatedButton.styleFrom(backgroundColor: AppColors.redDanger, foregroundColor: Colors.white),
+                              style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.redDanger,
+                                  foregroundColor: Colors.white),
                               onPressed: () {
                                 setState(() {
-                                  attendance.removeWhere((a) => a.studentId == s.id && a.date == _todayStr());
+                                  attendance.removeWhere((a) =>
+                                      a.studentId == s.id &&
+                                      a.date == _todayStr());
                                   attendance.insert(
                                     0,
                                     AttendanceRecord(
@@ -1599,17 +1791,24 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
                                 _saveAndBroadcast();
                                 _showSnack('تم تسجيل غياب ${s.name}');
                               },
-                              child: const Text('غائب', style: TextStyle(fontSize: 11)),
+                              child: const Text('غائب',
+                                  style: TextStyle(fontSize: 11)),
                             ),
                           ],
                         )
                       : Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
-                            color: exempt ? Colors.green.withOpacity(0.15) : Colors.grey.withOpacity(0.15),
+                            color: exempt
+                                ? Colors.green.withValues(alpha: 0.15)
+                                : Colors.grey.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: Text(exempt ? 'معفى' : 'نظامي', style: TextStyle(color: exempt ? Colors.green : Colors.grey, fontSize: 11)),
+                          child: Text(exempt ? 'معفى' : 'نظامي',
+                              style: TextStyle(
+                                  color: exempt ? Colors.green : Colors.grey,
+                                  fontSize: 11)),
                         ),
                 ),
               );
@@ -1635,23 +1834,35 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text('إضافة مبلغ مستحق على جميع الطلاب', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.goldAccent)),
+                    const Text('إضافة مبلغ مستحق على جميع الطلاب',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.goldAccent)),
                     const SizedBox(height: 8),
                     TextField(
                       controller: titleCtrl,
-                      decoration: const InputDecoration(labelText: 'السبب (مثال: غاز، ماء، صيانة)', border: OutlineInputBorder()),
+                      decoration: const InputDecoration(
+                          labelText: 'السبب (مثال: غاز، ماء، صيانة)',
+                          border: OutlineInputBorder()),
                     ),
                     const SizedBox(height: 8),
                     TextField(
                       controller: amountCtrl,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'المبلغ الإجمالي', border: OutlineInputBorder()),
+                      decoration: const InputDecoration(
+                          labelText: 'المبلغ الإجمالي',
+                          border: OutlineInputBorder()),
                     ),
                     const SizedBox(height: 10),
                     ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(backgroundColor: AppColors.goldAccent, foregroundColor: AppColors.navyPrimary),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.goldAccent,
+                        foregroundColor: AppColors.navyPrimary,
+                      ),
                       onPressed: () {
-                        if (titleCtrl.text.isEmpty || amountCtrl.text.isEmpty) return;
+                        if (titleCtrl.text.isEmpty || amountCtrl.text.isEmpty) {
+                          return;
+                        }
                         final amt = double.tryParse(amountCtrl.text) ?? 0.0;
                         setState(() {
                           charges.insert(
@@ -1664,7 +1875,8 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
                               studentIds: students.map((e) => e.id).toList(),
                             ),
                           );
-                          _log('إضافة مبلغ مستحق', '${titleCtrl.text} بقيمة $amt ر.س');
+                          _log('إضافة مبلغ مستحق',
+                              '${titleCtrl.text} بقيمة $amt ر.س');
                         });
                         _saveAndBroadcast();
                         titleCtrl.clear();
@@ -1689,13 +1901,17 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
                 child: ListTile(
                   leading: const CircleAvatar(
                     backgroundColor: AppColors.goldAccent,
-                    child: Icon(Icons.receipt_long, color: AppColors.navyPrimary),
+                    child:
+                        Icon(Icons.receipt_long, color: AppColors.navyPrimary),
                   ),
-                  title: Text('${c.title} - ${c.amount.toStringAsFixed(1)} ر.س', style: const TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: Text('التاريخ: ${c.date} | موزعة على ${c.studentIds.length} طالب'),
+                  title: Text('${c.title} - ${c.amount.toStringAsFixed(1)} ر.س',
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text(
+                      'التاريخ: ${c.date} | موزعة على ${c.studentIds.length} طالب'),
                   trailing: isOwnerAuthenticated
                       ? IconButton(
-                          icon: const Icon(Icons.delete, color: AppColors.redDanger),
+                          icon: const Icon(Icons.delete,
+                              color: AppColors.redDanger),
                           onPressed: () {
                             setState(() {
                               _log('إلغاء مبلغ مستحق', 'تم إلغاء: ${c.title}');
@@ -1717,7 +1933,8 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
 
   Widget _viewPayments() {
     final amountCtrl = TextEditingController();
-    String? selectedStudentId = students.isNotEmpty ? students.first.id : null;
+    String? selectedStudentId =
+        students.isNotEmpty ? students.first.id : null;
 
     return Column(
       children: [
@@ -1732,13 +1949,19 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Text('تسجيل دفعة لطالب', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.goldAccent)),
+                        const Text('تسجيل دفعة لطالب',
+                            style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.goldAccent)),
                         const SizedBox(height: 8),
                         DropdownButtonFormField<String>(
                           value: selectedStudentId,
-                          decoration: const InputDecoration(labelText: 'اختر الطالب', border: OutlineInputBorder()),
+                          decoration: const InputDecoration(
+                              labelText: 'اختر الطالب',
+                              border: OutlineInputBorder()),
                           items: students.map((s) {
-                            return DropdownMenuItem(value: s.id, child: Text(s.name));
+                            return DropdownMenuItem(
+                                value: s.id, child: Text(s.name));
                           }).toList(),
                           onChanged: (val) {
                             setDialogState(() {
@@ -1750,15 +1973,25 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
                         TextField(
                           controller: amountCtrl,
                           keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(labelText: 'المبلغ المدفوع', border: OutlineInputBorder()),
+                          decoration: const InputDecoration(
+                              labelText: 'المبلغ المدفوع',
+                              border: OutlineInputBorder()),
                         ),
                         const SizedBox(height: 10),
                         ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(backgroundColor: AppColors.goldAccent, foregroundColor: AppColors.navyPrimary),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.goldAccent,
+                            foregroundColor: AppColors.navyPrimary,
+                          ),
                           onPressed: () {
-                            if (amountCtrl.text.isEmpty || selectedStudentId == null) return;
+                            if (amountCtrl.text.isEmpty ||
+                                selectedStudentId == null) {
+                              return;
+                            }
                             final amt = double.tryParse(amountCtrl.text) ?? 0.0;
-                            final sName = students.firstWhere((e) => e.id == selectedStudentId).name;
+                            final sName = students
+                                .firstWhere((e) => e.id == selectedStudentId)
+                                .name;
                             setState(() {
                               payments.insert(
                                 0,
@@ -1769,7 +2002,8 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
                                   date: _todayStr(),
                                 ),
                               );
-                              _log('تسجيل دفعة', 'دفعة بقيمة $amt ر.س من الطالب: $sName');
+                              _log('تسجيل دفعة',
+                                  'دفعة بقيمة $amt ر.س من الطالب: $sName');
                             });
                             _saveAndBroadcast();
                             amountCtrl.clear();
@@ -1791,21 +2025,28 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
             padding: const EdgeInsets.all(12),
             itemBuilder: (context, idx) {
               final p = payments[idx];
-              final sName = students.firstWhere((e) => e.id == p.studentId, orElse: () => Student(id: '', name: 'طالب')).name;
+              final sName = students
+                  .firstWhere((e) => e.id == p.studentId,
+                      orElse: () => Student(id: '', name: 'طالب'))
+                  .name;
               return Card(
                 child: ListTile(
                   leading: const CircleAvatar(
                     backgroundColor: Colors.green,
                     child: Icon(Icons.done, color: Colors.white),
                   ),
-                  title: Text('دفعة من $sName', style: const TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: Text('المبلغ: ${p.amount.toStringAsFixed(1)} ر.س | التاريخ: ${p.date}'),
+                  title: Text('دفعة من $sName',
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text(
+                      'المبلغ: ${p.amount.toStringAsFixed(1)} ر.س | التاريخ: ${p.date}'),
                   trailing: isOwnerAuthenticated
                       ? IconButton(
-                          icon: const Icon(Icons.delete, color: AppColors.redDanger),
+                          icon: const Icon(Icons.delete,
+                              color: AppColors.redDanger),
                           onPressed: () {
                             setState(() {
-                              _log('إلغاء دفعة', 'تم إلغاء دفعة بقيمة ${p.amount} ر.س');
+                              _log('إلغاء دفعة',
+                                  'تم إلغاء دفعة بقيمة ${p.amount} ر.س');
                               payments.removeAt(idx);
                             });
                             _saveAndBroadcast();
@@ -1834,12 +2075,20 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text('توليد جدول الحمام الدوري', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.goldAccent)),
+                    const Text('توليد جدول الحمام الدوري',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.goldAccent)),
                     const SizedBox(height: 6),
-                    const Text('توزيع دوري تلقائي بين جميع الطلاب بالتناوب يومي السبت والثلاثاء.', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                    const Text(
+                        'توزيع دوري تلقائي بين جميع الطلاب بالتناوب يومي السبت والثلاثاء.',
+                        style: TextStyle(fontSize: 11, color: Colors.grey)),
                     const SizedBox(height: 10),
                     ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(backgroundColor: AppColors.goldAccent, foregroundColor: AppColors.navyPrimary),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.goldAccent,
+                        foregroundColor: AppColors.navyPrimary,
+                      ),
                       onPressed: () {
                         if (students.isEmpty) {
                           _showSnack('يرجى إضافة طلاب أولاً لتوليد الجدول');
@@ -1854,14 +2103,16 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
                             bathroomTasks.add(
                               BathroomTask(
                                 id: 'b_${DateTime.now().microsecondsSinceEpoch}_$i',
-                                date: '${targetDate.year}-${targetDate.month}-${targetDate.day}',
+                                date:
+                                    '${targetDate.year}-${targetDate.month}-${targetDate.day}',
                                 dayName: dayName,
                                 studentId: student.id,
                                 notes: 'تنظيف دوري مجدول',
                               ),
                             );
                           }
-                          _log('توليد جدول الحمام', 'تم توليد مواعيد دورية للطلاب');
+                          _log('توليد جدول الحمام',
+                              'تم توليد مواعيد دورية للطلاب');
                         });
                         _saveAndBroadcast();
                         _showSnack('تم توليد الجدول الدوري بنجاح');
@@ -1880,18 +2131,24 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
             padding: const EdgeInsets.all(12),
             itemBuilder: (context, idx) {
               final t = bathroomTasks[idx];
-              final sName = students.firstWhere((e) => e.id == t.studentId, orElse: () => Student(id: '', name: 'طالب')).name;
+              final sName = students
+                  .firstWhere((e) => e.id == t.studentId,
+                      orElse: () => Student(id: '', name: 'طالب'))
+                  .name;
               return Card(
                 child: ListTile(
                   leading: const CircleAvatar(
                     backgroundColor: AppColors.goldAccent,
-                    child: Icon(Icons.cleaning_services, color: AppColors.navyPrimary),
+                    child: Icon(Icons.cleaning_services,
+                        color: AppColors.navyPrimary),
                   ),
-                  title: Text('$sName – ${t.dayName}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                  title: Text('$sName – ${t.dayName}',
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
                   subtitle: Text('التاريخ: ${t.date} | ${t.notes}'),
                   trailing: isOwnerAuthenticated
                       ? IconButton(
-                          icon: const Icon(Icons.delete, color: AppColors.redDanger),
+                          icon: const Icon(Icons.delete,
+                              color: AppColors.redDanger),
                           onPressed: () {
                             setState(() {
                               bathroomTasks.removeAt(idx);
@@ -1924,15 +2181,23 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text('إقفال التصفية الأسبوعية الحالية', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.goldAccent)),
+                    const Text('إقفال التصفية الأسبوعية الحالية',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.goldAccent)),
                     const SizedBox(height: 6),
                     TextField(
                       controller: labelCtrl,
-                      decoration: const InputDecoration(labelText: 'تسمية الأسبوع', border: OutlineInputBorder()),
+                      decoration: const InputDecoration(
+                          labelText: 'تسمية الأسبوع',
+                          border: OutlineInputBorder()),
                     ),
                     const SizedBox(height: 10),
                     ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(backgroundColor: AppColors.goldAccent, foregroundColor: AppColors.navyPrimary),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.goldAccent,
+                        foregroundColor: AppColors.navyPrimary,
+                      ),
                       onPressed: () {
                         setState(() {
                           final map = <String, double>{};
@@ -1944,14 +2209,16 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
                             WeeklySettlement(
                               id: 'ws_${DateTime.now().microsecondsSinceEpoch}',
                               weekLabel: labelCtrl.text.trim(),
-                              closedAt: DateTime.now().toString().substring(0, 16),
+                              closedAt:
+                                  DateTime.now().toString().substring(0, 16),
                               totalMeals: totalMealsAll,
                               totalCharges: totalChargesAll,
                               totalPayments: totalPaymentsAll,
                               studentBalances: map,
                             ),
                           );
-                          _log('إقفال التصفية الأسبوعية', 'تم إقفال: ${labelCtrl.text}');
+                          _log('إقفال التصفية الأسبوعية',
+                              'تم إقفال: ${labelCtrl.text}');
                         });
                         _saveAndBroadcast();
                         _showSnack('تم إقفال الأسبوع وبث التصفية للأعضاء');
@@ -1972,8 +2239,10 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
               final ws = settlements[idx];
               return Card(
                 child: ExpansionTile(
-                  leading: const Icon(Icons.inventory, color: AppColors.goldAccent),
-                  title: Text(ws.weekLabel, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  leading:
+                      const Icon(Icons.inventory, color: AppColors.goldAccent),
+                  title: Text(ws.weekLabel,
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
                   subtitle: Text('تاريخ الإقفال: ${ws.closedAt}'),
                   children: [
                     Padding(
@@ -1981,14 +2250,22 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text('إجمالي الوجبات: ${ws.totalMeals.toStringAsFixed(1)} ر.س'),
-                          Text('إجمالي المستحقات: ${ws.totalCharges.toStringAsFixed(1)} ر.س'),
-                          Text('إجمالي المدفوعات: ${ws.totalPayments.toStringAsFixed(1)} ر.س'),
+                          Text(
+                              'إجمالي الوجبات: ${ws.totalMeals.toStringAsFixed(1)} ر.س'),
+                          Text(
+                              'إجمالي المستحقات: ${ws.totalCharges.toStringAsFixed(1)} ر.س'),
+                          Text(
+                              'إجمالي المدفوعات: ${ws.totalPayments.toStringAsFixed(1)} ر.س'),
                           const Divider(),
-                          const Text('أرصدة الطلاب عند الإغلاق:', style: TextStyle(fontWeight: FontWeight.bold)),
+                          const Text('أرصدة الطلاب عند الإغلاق:',
+                              style: TextStyle(fontWeight: FontWeight.bold)),
                           ...ws.studentBalances.entries.map((e) {
-                            final sName = students.firstWhere((s) => s.id == e.key, orElse: () => Student(id: '', name: 'طالب')).name;
-                            return Text('$sName: ${e.value.toStringAsFixed(1)} ر.س');
+                            final sName = students
+                                .firstWhere((s) => s.id == e.key,
+                                    orElse: () => Student(id: '', name: 'طالب'))
+                                .name;
+                            return Text(
+                                '$sName: ${e.value.toStringAsFixed(1)} ر.س');
                           }),
                         ],
                       ),
@@ -2017,15 +2294,23 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text('إضافة عضو جديد (دعوة)', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.goldAccent)),
+                    const Text('إضافة عضو جديد (دعوة)',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.goldAccent)),
                     const SizedBox(height: 8),
                     TextField(
                       controller: memberCtrl,
-                      decoration: const InputDecoration(labelText: 'اسم العضو', border: OutlineInputBorder()),
+                      decoration: const InputDecoration(
+                          labelText: 'اسم العضو',
+                          border: OutlineInputBorder()),
                     ),
                     const SizedBox(height: 10),
                     ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(backgroundColor: AppColors.goldAccent, foregroundColor: AppColors.navyPrimary),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.goldAccent,
+                        foregroundColor: AppColors.navyPrimary,
+                      ),
                       onPressed: () {
                         if (memberCtrl.text.trim().isEmpty) return;
                         setState(() {
@@ -2035,7 +2320,8 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
                             name: memberCtrl.text.trim(),
                             inviteCode: code,
                           ));
-                          _log('دعوة عضو', 'تمت دعوة: ${memberCtrl.text} بالرمز $code');
+                          _log('دعوة عضو',
+                              'تمت دعوة: ${memberCtrl.text} بالرمز $code');
                         });
                         _saveAndBroadcast();
                         memberCtrl.clear();
@@ -2058,23 +2344,27 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
               return Card(
                 child: ListTile(
                   leading: CircleAvatar(
-                    backgroundColor: AppColors.goldAccent.withOpacity(0.15),
+                    backgroundColor: AppColors.goldAccent.withValues(alpha: 0.15),
                     child: const Icon(Icons.person, color: AppColors.goldAccent),
                   ),
-                  title: Text(m.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  title: Text(m.name,
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
                   subtitle: Text('رمز الدعوة: ${m.inviteCode} | الحالة: ${m.status}'),
                   trailing: isOwnerAuthenticated
                       ? PopupMenuButton<String>(
                           onSelected: (val) {
                             setState(() {
                               m.status = val;
-                              _log('تعديل حالة عضو', 'تعديل حالة ${m.name} إلى $val');
+                              _log('تعديل حالة عضو',
+                                  'تعديل حالة ${m.name} إلى $val');
                             });
                             _saveAndBroadcast();
                           },
                           itemBuilder: (context) => [
-                            const PopupMenuItem(value: 'نشط', child: Text('تنشيط العضو')),
-                            const PopupMenuItem(value: 'موقوف', child: Text('إيقاف العضو')),
+                            const PopupMenuItem(
+                                value: 'نشط', child: Text('تنشيط العضو')),
+                            const PopupMenuItem(
+                                value: 'موقوف', child: Text('إيقاف العضو')),
                           ],
                         )
                       : null,
@@ -2102,23 +2392,35 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text('نشر إعلان وتنبيه جديد', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.goldAccent)),
+                    const Text('نشر إعلان وتنبيه جديد',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.goldAccent)),
                     const SizedBox(height: 8),
                     TextField(
                       controller: titleCtrl,
-                      decoration: const InputDecoration(labelText: 'عنوان الإعلان', border: OutlineInputBorder()),
+                      decoration: const InputDecoration(
+                          labelText: 'عنوان الإعلان',
+                          border: OutlineInputBorder()),
                     ),
                     const SizedBox(height: 8),
                     TextField(
                       controller: bodyCtrl,
                       maxLines: 2,
-                      decoration: const InputDecoration(labelText: 'نص الإعلان', border: OutlineInputBorder()),
+                      decoration: const InputDecoration(
+                          labelText: 'نص الإعلان',
+                          border: OutlineInputBorder()),
                     ),
                     const SizedBox(height: 10),
                     ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(backgroundColor: AppColors.goldAccent, foregroundColor: AppColors.navyPrimary),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.goldAccent,
+                        foregroundColor: AppColors.navyPrimary,
+                      ),
                       onPressed: () {
-                        if (titleCtrl.text.isEmpty || bodyCtrl.text.isEmpty) return;
+                        if (titleCtrl.text.isEmpty || bodyCtrl.text.isEmpty) {
+                          return;
+                        }
                         setState(() {
                           announcements.insert(
                             0,
@@ -2155,13 +2457,16 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
                 child: ListTile(
                   leading: const CircleAvatar(
                     backgroundColor: AppColors.goldAccent,
-                    child: Icon(Icons.announcement, color: AppColors.navyPrimary),
+                    child:
+                        Icon(Icons.announcement, color: AppColors.navyPrimary),
                   ),
-                  title: Text(a.title, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  title: Text(a.title,
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
                   subtitle: Text('${a.body}\nالتاريخ: ${a.date}'),
                   trailing: isOwnerAuthenticated
                       ? IconButton(
-                          icon: const Icon(Icons.delete, color: AppColors.redDanger),
+                          icon: const Icon(Icons.delete,
+                              color: AppColors.redDanger),
                           onPressed: () {
                             setState(() {
                               announcements.removeAt(idx);
@@ -2184,22 +2489,33 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text('ملخص وتقارير العزبة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.goldAccent)),
+        const Text('ملخص وتقارير العزبة',
+            style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: AppColors.goldAccent)),
         const SizedBox(height: 12),
         _reportRow('عدد الطلاب الإجمالي', '${students.length} طالب'),
         _reportRow('إجمالي الوجبات المسجلة', '${meals.length} وجبة'),
-        _reportRow('تكلفة الوجبات الإجمالية', '${totalMealsAll.toStringAsFixed(1)} ر.س'),
-        _reportRow('إجمالي المستحقات الإضافية', '${totalChargesAll.toStringAsFixed(1)} ر.س'),
-        _reportRow('إجمالي المبالغ المدفوعة', '${totalPaymentsAll.toStringAsFixed(1)} ر.س'),
-        _reportRow('صافي رصيد العزبة', '${netBalancesAll.toStringAsFixed(1)} ر.س'),
+        _reportRow('تكلفة الوجبات الإجمالية',
+            '${totalMealsAll.toStringAsFixed(1)} ر.س'),
+        _reportRow('إجمالي المستحقات الإضافية',
+            '${totalChargesAll.toStringAsFixed(1)} ر.س'),
+        _reportRow('إجمالي المبالغ المدفوعة',
+            '${totalPaymentsAll.toStringAsFixed(1)} ر.س'),
+        _reportRow(
+            'صافي رصيد العزبة', '${netBalancesAll.toStringAsFixed(1)} ر.س'),
         const Divider(height: 24),
-        const Text('أرصدة الطلاب الفردية', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+        const Text('أرصدة الطلاب الفردية',
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
         for (final s in students)
           Card(
             child: ListTile(
-              title: Text(s.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-              subtitle: Text('الوجبات: ${studentMealsTotal(s.id).toStringAsFixed(1)} | إضافي: ${studentChargesTotal(s.id).toStringAsFixed(1)} | مدفوع: ${studentPaymentsTotal(s.id).toStringAsFixed(1)}'),
+              title: Text(s.name,
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: Text(
+                  'الوجبات: ${studentMealsTotal(s.id).toStringAsFixed(1)} | إضافي: ${studentChargesTotal(s.id).toStringAsFixed(1)} | مدفوع: ${studentPaymentsTotal(s.id).toStringAsFixed(1)}'),
               trailing: Text(
                 '${studentBalance(s.id).toStringAsFixed(1)} ر.س',
                 style: TextStyle(
@@ -2221,7 +2537,9 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-            Text(value, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.goldAccent)),
+            Text(value,
+                style: const TextStyle(
+                    fontWeight: FontWeight.bold, color: AppColors.goldAccent)),
           ],
         ),
       ),
@@ -2230,14 +2548,19 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
 
   Widget _viewSettings() {
     final nameCtrl = TextEditingController(text: azbaName);
-    final exCtrl = TextEditingController(text: exemptionThresholdDays.toString());
+    final exCtrl =
+        TextEditingController(text: exemptionThresholdDays.toString());
     final roomCtrl = TextEditingController(text: _cloudSync.workspaceId);
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         if (isOwnerAuthenticated) ...[
-          const Text('إعدادات العزبة والمزامنة عبر الإنترنت', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.goldAccent)),
+          const Text('إعدادات العزبة والمزامنة عبر الإنترنت',
+              style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.goldAccent)),
           const SizedBox(height: 10),
           Card(
             child: Padding(
@@ -2247,33 +2570,46 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
                 children: [
                   TextField(
                     controller: nameCtrl,
-                    decoration: const InputDecoration(labelText: 'اسم العزبة', border: OutlineInputBorder()),
+                    decoration: const InputDecoration(
+                        labelText: 'اسم العزبة',
+                        border: OutlineInputBorder()),
                   ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: exCtrl,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'أيام الغياب المتتالية اللازمة للإعفاء', border: OutlineInputBorder()),
+                    decoration: const InputDecoration(
+                        labelText: 'أيام الغياب المتتالية اللازمة للإعفاء',
+                        border: OutlineInputBorder()),
                   ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: roomCtrl,
-                    decoration: const InputDecoration(labelText: 'معرف غرفة المزامنة السحابية', border: OutlineInputBorder()),
+                    decoration: const InputDecoration(
+                        labelText: 'معرف غرفة المزامنة السحابية',
+                        border: OutlineInputBorder()),
                   ),
                   const SizedBox(height: 12),
                   ElevatedButton(
-                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.goldAccent, foregroundColor: AppColors.navyPrimary),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.goldAccent,
+                      foregroundColor: AppColors.navyPrimary,
+                    ),
                     onPressed: () {
                       setState(() {
                         azbaName = nameCtrl.text.trim();
                         exemptionThresholdDays = int.tryParse(exCtrl.text) ?? 5;
-                        _cloudSync.workspaceId = roomCtrl.text.trim().isEmpty ? 'al_azba_main_room' : roomCtrl.text.trim();
-                        _log('تحديث الإعدادات', 'تعديل إعدادات العزبة وغرفة المزامنة');
+                        _cloudSync.workspaceId = roomCtrl.text.trim().isEmpty
+                            ? 'al_azba_main_room'
+                            : roomCtrl.text.trim();
+                        _log('تحديث الإعدادات',
+                            'تعديل إعدادات العزبة وغرفة المزامنة');
                       });
                       _saveAndBroadcast();
                       _showSnack('تم حفظ الإعدادات وبثها بنجاح');
                     },
-                    child: const Text('حفظ الإعدادات', style: TextStyle(fontWeight: FontWeight.bold)),
+                    child: const Text('حفظ الإعدادات',
+                        style: TextStyle(fontWeight: FontWeight.bold)),
                   ),
                 ],
               ),
@@ -2281,15 +2617,23 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
           ),
           const Divider(height: 30),
         ],
-        const Text('سجل العمليات (Audit Log)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.goldAccent)),
+        const Text('سجل العمليات (Audit Log)',
+            style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: AppColors.goldAccent)),
         const SizedBox(height: 8),
         for (final log in auditLogs.take(20))
           Card(
             child: ListTile(
-              leading: const Icon(Icons.history, color: AppColors.goldAccent),
-              title: Text('${log.action} (${log.actor})', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+              leading:
+                  const Icon(Icons.history, color: AppColors.goldAccent),
+              title: Text('${log.action} (${log.actor})',
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold, fontSize: 13)),
               subtitle: Text(log.details, style: const TextStyle(fontSize: 11)),
-              trailing: Text(log.timestamp, style: const TextStyle(fontSize: 10, color: Colors.grey)),
+              trailing: Text(log.timestamp,
+                  style: const TextStyle(fontSize: 10, color: Colors.grey)),
             ),
           ),
       ],
@@ -2297,6 +2641,7 @@ class _AzbaMainControllerState extends State<AzbaMainController> {
   }
 
   void _showSnack(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg, textDirection: TextDirection.rtl)));
+    ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(msg, textDirection: TextDirection.rtl)));
   }
 }
